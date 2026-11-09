@@ -1,0 +1,58 @@
+@model CalculatorViewModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Калькулятор</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
+        input, select, button { font: inherit; padding: .4rem .5rem; }
+        input { width: 10rem; }
+        .result { color: #0a7; font-size: 1.25rem; }
+        .error { color: #c00; }
+        .footer-content { position: fixed; bottom: 0; font-size: 2rem; }
+        code { background: #f2f2f2; padding: .1rem .3rem; }
+    </style>
+</head>
+<body>
+    <h1>Калькулятор</h1>
+
+    <form asp-controller="Calculator" asp-action="Index" method="post">
+        @* GUID операции: связывает ввод, расчёт и вывод *@
+        <input type="hidden" asp-for="RequestId" />
+
+        <p><input asp-for="Operand1" type="number" step="any" placeholder="Первое число" /></p>
+        <p>
+            <select asp-for="Operation">
+                <option value="+">+ сложение</option>
+                <option value="-">&minus; вычитание</option>
+                <option value="*">&times; умножение</option>
+                <option value="/">&divide; деление</option>
+            </select>
+        </p>
+        <p><input asp-for="Operand2" type="number" step="any" placeholder="Второе число" /></p>
+
+        <button type="submit">Вычислить</button>
+    </form>
+
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <p class="error">@Model.ErrorMessage</p>
+    }
+    else if (Model.Result.HasValue)
+    {
+        <p class="result">@Model.Operand1 @Model.Operation @Model.Operand2 = <strong>@Model.Result</strong></p>
+    }
+
+    <p>GUID операции: <code>@Model.RequestId</code></p>
+    <footer>
+        <div class="footer-content">
+            <p>НМТ-433901 Колясников В.Н.</p>
+        </div>
+    </footer>
+</body>
+</html>
