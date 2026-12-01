@@ -15,7 +15,11 @@
         .result { color: #0a7; font-size: 1.25rem; }
         .error { color: #c00; }
         .footer-content { position: fixed; bottom: 0; font-size: 2rem; }
+        .saved { color: #06c; }
         code { background: #f2f2f2; padding: .1rem .3rem; }
+        table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+        th, td { border: 1px solid #ddd; padding: .35rem .5rem; text-align: left; font-size: .9rem; }
+        th { background: #f7f7f7; }
     </style>
 </head>
 <body>
@@ -46,6 +50,10 @@
     else if (Model.Result.HasValue)
     {
         <p class="result">@Model.Operand1 @Model.Operation @Model.Operand2 = <strong>@Model.Result</strong></p>
+        @if (Model.SavedId.HasValue)
+        {
+            <p class="saved">Результат сохранён в БД (ID_DataInputVariant = @Model.SavedId).</p>
+        }
     }
 
     <p>GUID операции: <code>@Model.RequestId</code></p>
@@ -54,5 +62,33 @@
             <p>НМТ-433901 Колясников В.Н.</p>
         </div>
     </footer>
+
+    @if (Model.Recent.Count > 0)
+    {
+        <h2>Последние операции (таблица DataInputVariants)</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID_DataInputVariant</th>
+                    <th>Operand_1</th>
+                    <th>Operand_2</th>
+                    <th>Type_operation</th>
+                    <th>Result</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Recent)
+                {
+                    <tr>
+                        <td>@row.ID_DataInputVariant</td>
+                        <td>@row.Operand_1</td>
+                        <td>@row.Operand_2</td>
+                        <td>@row.Type_operation</td>
+                        <td>@row.Result</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
 </body>
 </html>
