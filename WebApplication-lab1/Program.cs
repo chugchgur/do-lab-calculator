@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WebApplication_lab1.Data;
+using WebApplication_lab1.Messaging;
 
 var builder = WebApplication.CreateBuilder(args);
 

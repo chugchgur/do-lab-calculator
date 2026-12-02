@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using WebApplication_lab1.Data;
+using WebApplication_lab1.Messaging;
 using WebApplication_lab1.Models;
 
 namespace WebApplication_lab1.Controllers
@@ -7,10 +8,20 @@ namespace WebApplication_lab1.Controllers
     public class CalculatorController : Controller
     {
         private readonly CalculatorDbContext _db;
+        private readonly CalculationProducer _producer;
+        private readonly CalculationResultStore _resultStore;
+        private readonly ILogger<CalculatorController> _logger;
 
-        public CalculatorController(CalculatorDbContext db)
+        public CalculatorController(
+            CalculatorDbContext db,
+            CalculationProducer producer,
+            CalculationResultStore resultStore,
+            ILogger<CalculatorController> logger)
         {
             _db = db;
+            _producer = producer;
+            _resultStore = resultStore;
+            _logger = logger;
         }
 
         // Пользователь -> GUID -> ввод данных
@@ -22,10 +33,11 @@ namespace WebApplication_lab1.Controllers
             return View(model);
         }
 
-        // Ввод данных -> расчёт -> сохранение в БД -> вывод результатов -> GUID
+        // Ввод данных -> Kafka (producer) -> расчёт и сохранение в БД (consumer)
+        // -> Kafka (callback) -> вывод результатов -> GUID
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Index(CalculatorViewModel model)
+        public async Task<IActionResult> Index(CalculatorViewModel model, CancellationToken cancellationToken)
         {
             if (model.RequestId == Guid.Empty)
             {
@@ -34,35 +46,50 @@ namespace WebApplication_lab1.Controllers
 
             if (ModelState.IsValid)
             {
+                // Сначала регистрируем ожидание ответа по GUID, потом отправляем запрос.
+                var pending = _resultStore.Register(model.RequestId);
+
                 try
                 {
-                    model.Result = model.Operation switch
+                    var request = new DataInputVariantMessage
                     {
-                        "+" => model.Operand1 + model.Operand2,
-                        "-" => model.Operand1 - model.Operand2,
-                        "*" => model.Operand1 * model.Operand2,
-                        "/" when model.Operand2 != 0 => model.Operand1 / model.Operand2,
-                        "/" => throw new DivideByZeroException("Деление на ноль не допустимо."),
-                        _ => throw new ArgumentException($"Неизвестная операция: {model.Operation}")
-                    };
-
-                    // Сохраняем исходные данные и результат в БД.
-                    var entity = new DataInputVariant
-                    {
+                        ID_DataInputVariant = 0,
                         Operand_1 = model.Operand1,
                         Operand_2 = model.Operand2,
                         Type_operation = model.Operation,
-                        Result = model.Result.Value
+                        Result = null
                     };
 
-                    _db.DataInputVariants.Add(entity);
-                    _db.SaveChanges();
+                    await _producer.SendRequestAsync(model.RequestId, request, cancellationToken);
 
-                    model.SavedId = entity.ID_DataInputVariant;
+                    var result = await pending.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+
+                    if (!string.IsNullOrEmpty(result.Error))
+                    {
+                        model.ErrorMessage = result.Error;
+                    }
+                    else
+                    {
+                        model.Result = result.Result;
+                        model.SavedId = result.SavedId;
+                    }
+                }
+                catch (TimeoutException)
+                {
+                    model.ErrorMessage = "Превышено время ожидания ответа от Kafka.";
+                }
+                catch (OperationCanceledException)
+                {
+                    model.ErrorMessage = "Запрос отменён.";
                 }
                 catch (Exception ex)
                 {
+                    _logger.LogError(ex, "Ошибка обработки операции {RequestId}", model.RequestId);
                     model.ErrorMessage = ex.Message;
+                }
+                finally
+                {
+                    _resultStore.Remove(model.RequestId);
                 }
             }
 
