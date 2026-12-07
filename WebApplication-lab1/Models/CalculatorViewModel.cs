@@ -23,11 +23,5 @@ namespace WebApplication_lab1.Models
         public double? Result { get; set; }
 
         public string? ErrorMessage { get; set; }
-
-        /// <summary>Id сохранённой в БД записи (для подтверждения).</summary>
-        public int? SavedId { get; set; }
-
-        /// <summary>Последние операции из БД.</summary>
-        public List<DataInputVariant> Recent { get; set; } = new();
     }
 }

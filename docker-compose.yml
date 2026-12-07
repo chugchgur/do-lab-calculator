@@ -1,24 +1,10 @@
 services:
-  mariadb:
-    container_name: web-mariadb-5
-    hostname: mariadb
-    image: mariadb:10.5
-    restart: always
-    environment:
-      MARIADB_ROOT_PASSWORD: password
-      MARIADB_DATABASE: webdb
-      MARIADB_USER: webdb
-      MARIADB_PASSWORD: password
-    ports:
-      - "0.0.0.0:5033:3306"
-
   web:
-    container_name: web-app-calculator
+    container_name: web-app-calculator-jenkins-5
     hostname: app
     build: WebApplication-lab1/
-    depends_on:
-      - mariadb
+    restart: always
     environment:
-      ASPNETCORE_HTTP_PORTS: "5003"
+      ASPNETCORE_HTTP_PORTS: "5015"
     ports:
-      - "0.0.0.0:9005:5003"
+      - "0.0.0.0:5005:5015"
