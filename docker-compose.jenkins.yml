@@ -1,0 +1,49 @@
+# Отдельный стенд для локальной проверки пайплайна (Docker-in-Docker).
+# Запуск: docker compose -f docker-compose.jenkins.yml up -d --build
+# Основной docker-compose.yml (для сдачи лабы) этот файл не затрагивает.
+#
+# Схема: jenkins (клиент) ---TCP:2376--- docker (dind, демон).
+# Сертификаты dind генерирует сам и складывает в volume dind-certs-client,
+# который монтируется в Jenkins по тому же пути — поэтому client.pem/etc
+# будут на месте.
+
+services:
+  jenkins:
+    container_name: jenkins-dev
+    hostname: jenkins
+    build:
+      context: .
+      dockerfile: Jenkins.Dockerfile
+    privileged: true            # нужно для DinD
+    restart: unless-stopped
+    user: root                  # DinD требует root внутри контейнера
+    environment:
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+    ports:
+      - "0.0.0.0:9081:8080"     # веб-интерфейс Jenkins
+      - "0.0.0.0:5005:5005"     # приложение после деплоя пайплайна
+    volumes:
+      - jenkins-data:/var/jenkins_home
+      - ./:/workspace            # ваш репозиторий внутри Jenkins
+      - dind-certs-client:/certs/client  # ← клиентские сертификаты для TLS
+    depends_on:
+      - docker
+
+  docker:
+    container_name: jenkins-dind
+    hostname: docker
+    image: docker:27-dind
+    privileged: true
+    restart: unless-stopped
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    volumes:
+      - dind-certs-ca:/certs/ca
+      - dind-certs-client:/certs/client
+
+volumes:
+  jenkins-data:
+  dind-certs-ca:
+  dind-certs-client:

@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 10s
+
+rule_files:
+  - "alerts.yml"
+
+scrape_configs:
+  - job_name: "web-metrics-api"
+    metrics_path: "/metrics"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["app:5015"]
