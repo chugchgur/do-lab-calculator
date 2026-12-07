@@ -8,3 +8,52 @@ services:
       ASPNETCORE_HTTP_PORTS: "5015"
     ports:
       - "0.0.0.0:5005:5015"
+    networks:
+      - metrics-net
+
+  prometheus:
+    container_name: prometheus
+    image: prom/prometheus:latest
+    user: root
+    restart: always
+    volumes:
+      - ./prometheus/config/:/etc/prometheus/
+      - ./prometheus/data:/prometheus:rw
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    ports:
+      - "9090:9090"
+    networks:
+      - metrics-net
+
+  renderer:
+    container_name: grafana-renderer
+    image: grafana/grafana-image-renderer:latest
+    restart: always
+    ports:
+      - "9091:8081"
+    networks:
+      - metrics-net
+
+  grafana:
+    container_name: grafana
+    image: grafana/grafana:latest
+    restart: always
+    depends_on:
+      - prometheus
+      - renderer
+    ports:
+      - "9092:3000"
+    volumes:
+      - ./grafana/data:/var/lib/grafana:rw
+    environment:
+      GF_RENDERING_SERVER_URL: http://renderer:9000/render
+      GF_RENDERING_CALLBACK_URL: http://grafana:3000/
+      GF_LOG_FILTERS: rendering:debug
+    networks:
+      - metrics-net
+
+networks:
+  metrics-net:
+    name: metrics-net
